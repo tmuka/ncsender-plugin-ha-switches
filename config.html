@@ -144,6 +144,8 @@
     #has-root button.has-icon:disabled { opacity: 0.3 !important; cursor: default !important; }
     #has-root .has-rowbar { display: flex; gap: 12px; margin-top: 10px; }
     #has-root .has-erow .has-rnote { flex: 1 0 100%; font-size: 0.8rem; opacity: 0.65; }
+    #has-root .has-erow.is-stale { border-color: #e53935; }
+    #has-root .has-erow .has-rwarn { flex: 1 0 100%; font-size: 0.8rem; color: #e57373; }
     #has-root .has-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 0.8rem; margin: 8px 0 0;
       font-family: Consolas, 'Courier New', ui-monospace, monospace; }
   </style>
@@ -939,6 +941,8 @@
         var states = b && b.states;
         if (!states || typeof states !== 'object') throw new Error('no device list in the answer');
         noteAllowed(states);
+        var gone = parseLines(text.value).switches.filter(function (s) { return !states[s.entity]; }).map(function (s) { return s.name; });
+        var goneNote = gone.length ? ' Not allowed in Home Assistant any more: ' + gone.join(', ') + ' (remove its row, or allow it again).' : '';
         var listed = {};
         (text.value.toLowerCase().match(/[a-z_][a-z0-9_]*\.[a-z0-9_]+/g) || []).forEach(function (e) { listed[e] = true; });
         var add = Object.keys(states).filter(function (e) { return ENTITY_RE.test(e) && !listed[e]; }).map(function (e) {
@@ -947,13 +951,16 @@
         if (!Object.keys(states).length) {
           return setStatus('has-dirty', 'Home Assistant allows no devices yet: add them under ncSender → Configure → Devices ncSender may switch.');
         }
-        if (!add.length) return setStatus('has-ok', 'All allowed devices are listed. Allow more under Configure in Home Assistant.');
+        if (!add.length) {
+          return gone.length ? setStatus('has-dirty', 'All allowed devices are listed.' + goneNote)
+            : setStatus('has-ok', 'All allowed devices are listed. Allow more under Configure in Home Assistant.');
+        }
         text.value = text.value.replace(/\s+$/, '') + (text.value.trim() ? '\n' : '') + add.join('\n');
         highlight();
         onEdit();
         if (simple) { rows = textToRows(text.value).rows; renderRows(); }
         setStatus('has-dirty', 'Added ' + add.length + (add.length === 1 ? ' device' : ' devices') +
-          ': check the names, add hold or slow where needed, then Save.');
+          ': check the names, add hold or slow where needed, then Save.' + goneNote);
       })
       .catch(function (err) {
         setStatus('has-err', 'Couldn’t get the list from Home Assistant (' + (err && err.message || err) +
@@ -975,6 +982,11 @@
   var modeBtn = document.getElementById('has-mode');
 
   function haName(entity) { return allowed && allowed[entity] ? shortName(allowed[entity].name, entity) : ''; }
+  // A listed device Home Assistant doesn't allow (any more): its button can't work.
+  function notAllowed(entity) {
+    var e = String(entity || '').trim().toLowerCase();
+    return !!(e && allowed && !allowed[e]);
+  }
 
   // lossy: a heading comment or a line that isn't a device, which only the text editor can keep.
   function textToRows(raw) {
@@ -1054,6 +1066,8 @@
     sel.addEventListener('change', function () {
       r.entity = sel.value;
       sel.title = r.entity;
+      var erow = sel.closest('.has-erow');
+      if (erow) { erow.classList.remove('is-stale'); var warn = erow.querySelector('.has-rwarn'); if (warn) warn.remove(); }
       nameInput.placeholder = haName(r.entity) || 'Name on the button';
       rowsChanged();
     });
@@ -1088,6 +1102,10 @@
       moves.appendChild(icon('↓', 'Move down', function () { move(i, 1); }, i === rows.length - 1));
       moves.appendChild(icon('×', 'Remove', function () { rows.splice(i, 1); rowsChanged(); renderRows(); }));
       row.appendChild(moves);
+      if (notAllowed(r.entity)) {
+        row.classList.add('is-stale');
+        row.appendChild(el('div', 'has-rwarn', 'Not allowed in Home Assistant: allow it under Configure → Devices ncSender may switch, or remove this row.'));
+      }
       if (r.note) row.appendChild(el('div', 'has-rnote', 'Note: ' + r.note));
       rowsEl.appendChild(row);
     });
