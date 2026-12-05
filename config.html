@@ -61,6 +61,8 @@
     #has-root label.has-label { display: block; font-weight: 600; margin: 16px 0 6px; }
     #has-root textarea, #has-root input.has-input { width: 100%; font-family: ui-monospace, monospace; font-size: 0.95rem;
       padding: 12px 14px; box-sizing: border-box; border-radius: 6px; }
+    /* no border was set, so inputs got the browser's 2px inset one: dark on top and left, bright on bottom and right */
+    #has-root input.has-input { border: 1px solid #8888 !important; }
     #has-root textarea { min-height: 160px; }
     #has-root .has-empty { padding: 18px; border: 1px dashed var(--color-border, #8886); border-radius: 10px; text-align: center; }
     #has-root .has-edit { margin-top: 24px; }
